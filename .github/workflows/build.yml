@@ -1,0 +1,63 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare dictionary
+        run: |
+          mkdir -p app/src/main/assets extracted
+          tar -xf freedict-eng-ara-0.6.3.dictd.tar.xz -C extracted
+          python3 - << 'PY'
+          import gzip, os
+          dict_file = index_file = None
+          for root, dirs, files in os.walk("extracted"):
+              for f in files:
+                  if f.endswith(".dict.dz"): dict_file = os.path.join(root, f)
+                  if f.endswith(".index"): index_file = os.path.join(root, f)
+          print(dict_file, index_file)
+          data = gzip.open(dict_file, "rb").read()
+          b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+          def dec(s):
+              n = 0
+              for c in s: n = n * 64 + b64.index(c)
+              return n
+          out = open("app/src/main/assets/dict.tsv", "w", encoding="utf-8")
+          count = 0
+          for line in open(index_file, encoding="utf-8", errors="ignore"):
+              parts = line.rstrip("\n").split("\t")
+              if len(parts) < 3: continue
+              word, off, size = parts[0], dec(parts[1]), dec(parts[2])
+              definition = data[off:off+size].decode("utf-8", errors="ignore")
+              lines = [l.strip() for l in definition.splitlines() if l.strip()]
+              if lines and lines[0].lower() == word.lower(): lines = lines[1:]
+              meaning = " ".join(lines).replace("\t", " ")
+              if word and meaning:
+                  out.write(word + "\t" + meaning + "\n")
+                  count += 1
+          out.close()
+          print("entries:", count)
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictionary-app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
