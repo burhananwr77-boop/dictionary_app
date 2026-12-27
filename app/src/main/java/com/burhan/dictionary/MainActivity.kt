@@ -83,4 +83,23 @@ fun App() {
         Spacer(Modifier.height(8.dp))
         if (entries.isEmpty()) Text("Loading dictionary...")
         else Text("${entries.size} words, works offline")
-        Spacer(Modifier.height(
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search English or Arabic") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.weight(1f)) {
+            items(results) { e ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(e.en, style = MaterialTheme.typography.titleMedium)
+                    Text(e.ar, style = MaterialTheme.typography.bodyLarge)
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
